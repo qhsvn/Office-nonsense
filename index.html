@@ -7269,7 +7269,7 @@ const VCM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalne
 const VCM2=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:0,side:THREE.DoubleSide});
 const ORNM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.3,metalness:.12,emissive:'#1a1a1a',side:THREE.DoubleSide});
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const nameOf=id=>id==='santa'?'Ông già Noel bí mật 🎅':((byId(id)||{}).name||'Một đồng nghiệp');
+const nameOf=id=>id==='santa'?'Ông già Noel bí mật 🎅':id==='claus'?'Ông già Noel 🎅':((byId(id)||{}).name||'Một đồng nghiệp');
 
 /* ---------- gộp hình học (mỗi nhóm đồ = 1 lần vẽ) ---------- */
 const _e=new THREE.Euler(),_q=new THREE.Quaternion();
@@ -7390,8 +7390,10 @@ const actOrn=by=>[...ORN.values()].filter(o=>o.by===by&&o.t!=='x');
 const nextN=by=>[...ORN.values()].filter(o=>o.by===by).reduce((m,o)=>Math.max(m,o.n),0)+1;
 function applyCaps(){const per={};[...ORN.values()].sort((a,b)=>b.n-a.n).forEach(o=>{const k=o.by+(o.t==='x'?'x':'');per[k]=(per[k]||0)+1;if(per[k]>(o.t==='x'?10:MAX_ORN))ORN.delete(o.by+'.'+o.n);});
   const ids=[...G.keys()].sort().reverse();let op=0,un=0;ids.forEach(id=>{const g=G.get(id);if(g.o){if(++op>8)G.delete(id);}else if(++un>30)G.delete(id);});}
-function encode(){const o=[...ORN.values()].map(o=>[o.by,o.n,o.t,o.a,o.h].join('.')).join('~'),g=[...G.values()].map(g=>[g.id,g.f,g.to,g.k,g.p,g.r,g.o?1:0,g.m].join('^')).join('~');return o+'#'+g;}
-function decodeInto(s,onNew){const [os,gs]=String(s||'').split('#');let ch=false;
+const SV={d:'',t:0};   // lần Ông già Noel ghé gần nhất (ngày VN, thời điểm)
+function encode(){const o=[...ORN.values()].map(o=>[o.by,o.n,o.t,o.a,o.h].join('.')).join('~'),g=[...G.values()].map(g=>[g.id,g.f,g.to,g.k,g.p,g.r,g.o?1:0,g.m].join('^')).join('~');return o+'#'+g+'#'+SV.d+'.'+SV.t;}
+function decodeInto(s,onNew){const [os,gs,sv]=String(s||'').split('#');let ch=false;
+  if(sv){const [d,t]=sv.split('.');if(+t>SV.t){SV.d=d;SV.t=+t;}}
   (os||'').split('~').filter(Boolean).forEach(t=>{const [by,n,tt,a,h]=t.split('.');if(!by||!(+n))return;const k=by+'.'+(+n),cur=ORN.get(k);const o={by,n:+n,t:tt==='x'?'x':+tt,a:+a||0,h:+h||100};
     if(o.t!=='x'&&!(o.t>=0&&o.t<OT.length))return;if(!cur){ORN.set(k,o);ch=true;onNew&&onNew('o',k);}else if(o.t==='x'&&cur.t!=='x'){cur.t='x';ch=true;}});
   (gs||'').split('~').filter(Boolean).forEach(t=>{const [id,f,to,k,p,r,o,...m]=t.split('^');if(!id||!to)return;const cur=G.get(id);
@@ -7441,7 +7443,7 @@ function giftMesh(g){const sz=GI[g.k].s,w=sz[0],h=sz[1],d=sz[2],grp=new THREE.Gr
     x.fillStyle='#5a2a1a';x.font='bold 26px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🎁 '+(byId(g.to)||{short:'?'}).short,W/2,H/2+1);});
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tg,depthWrite:false}));sp.scale.set(.34,.1,1);sp.position.y=h+.17;grp.add(sp);grp.userData={lid,tag:sp,h};return grp;}
 function disposeGroup(o){o.traverse(m=>{if(m.geometry&&m.geometry!==HAT_GEO&&!m.isInstancedMesh)m.geometry.dispose();if(m.isSprite){m.material.map.dispose();m.material.dispose();}});}
-function rebuildGifts(){if(!AMB.built)return;const pend=[...G.values()].filter(g=>!g.o).sort((a,b)=>a.id<b.id?-1:1).slice(-GSLOT.length),keep=new Set(pend.map(g=>g.id));
+function rebuildGifts(){if(!AMB.built)return;const pend=[...G.values()].filter(g=>!g.o&&g.id[0]!=='h').sort((a,b)=>a.id<b.id?-1:1).slice(-GSLOT.length),keep=new Set(pend.map(g=>g.id));
   for(const [id,m] of GMESH)if(!keep.has(id)&&!m.userData.opening){AMB.gifts.remove(m);disposeGroup(m);GMESH.delete(id);}
   pend.forEach((g,i)=>{let m=GMESH.get(g.id);if(!m){m=giftMesh(g);GMESH.set(g.id,m);AMB.gifts.add(m);POPS.push({m,t0:performance.now()});}
     const a=GSLOT[i],r=1.0;m.position.set(Math.sin(a)*r,0,Math.cos(a)*r);m.rotation.y=a+(hashStr(g.id)%40-20)/60;m.userData.a=a;});}
@@ -7572,6 +7574,63 @@ async function runParty(ppl,seed){const r=srand(seed),rp=a=>a[Math.floor(r()*a.l
 function secretSanta(order,seed){if(!CAT_HOST||!ON||order.length<2)return;const r=srand((seed^0x5a17)>>>0),n=order.length,off=1+Math.floor(r()*(n-1));
   order.forEach((c,i)=>{const id='s'+seed.toString(36)+i;if(G.has(id))return;run('ngift',null,{v:[id,'santa',order[(i+off)%n].id,Math.floor(r()*GI.length),Math.floor(r()*GP.length),Math.floor(r()*GR.length),MSGS[Math.floor(r()*MSGS.length)]].join('|')});});}
 
+
+/* ---------- 🎅 Ông già Noel tới văn phòng phát quà tận tay ---------- */
+let SANTA=null,SANTA_RUN=false;const LOADED=Date.now();
+const vnDay=()=>new Date(Date.now()+TSHIFT+7*3600e3).toISOString().slice(0,10);
+function santaGet(){if(SANTA)return SANTA;const S=SANTA=makeGuest({id:'claus',name:'🎅 Ông già Noel',short:'Ông già Noel',slot:'Khách',hairStyle:'short',hairColor:'#f4f4f4',shirt:'#c92a2a',skirt:'#b02525',tagColor:'#c92a2a'});
+  S.spd=1.35;if(S.hairG)S.hairG.visible=false;const W=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.95,emissive:'#ffffff',emissiveIntensity:.12});
+  const H=new THREE.Group();S.head.add(H);const P=[];
+  P.push(part(new THREE.SphereGeometry(R*.78,20,14),'#ffffff',mtx(0,-.2,.1,0,0,0,1.05,1.1,.72)));                       // râu
+  for(const x of[-1,1])P.push(part(new THREE.SphereGeometry(R*.2,12,8),'#ffffff',mtx(x*.075,-.075,R*.9,0,0,x*.35,1.5,.55,.7)));   // ria mép
+  for(const x of[-1,1])P.push(part(new THREE.BoxGeometry(.09,.025,.03),'#ffffff',mtx(x*.11,.07,R*.92,0,0,x*.2)));      // lông mày
+  P.push(part(new THREE.ConeGeometry(R*1.02,R*1.5,22),'#c92a2a',mtx(.04,R*.95,-.02,-.25,0,-.25)),part(new THREE.TorusGeometry(R*.98,R*.2,8,24),'#ffffff',mtx(0,R*.42,0,PI/2-.08,0,0)),
+    part(new THREE.SphereGeometry(R*.24,10,8),'#ffffff',mtx(R*.42,R*1.55,-.24)));                                           // mũ
+  mesh(merge(P),VCM,H);
+  const B=[];B.push(part(new THREE.SphereGeometry(.19,20,14),'#c92a2a',mtx(0,.17,.03,0,0,0,1,1,1.05)),part(new THREE.CylinderGeometry(.193,.193,.045,22),'#222222',mtx(0,.12,.03)),
+    part(new THREE.BoxGeometry(.08,.06,.02),'#e9b949',mtx(0,.12,.225)),part(new THREE.TorusGeometry(.185,.03,8,24),'#ffffff',mtx(0,.0,.02,PI/2,0,0)),part(new THREE.BoxGeometry(.05,.2,.02),'#ffffff',mtx(0,.24,.2,-.2,0,0)));
+  mesh(merge(B),VCM,S.body);
+  const sack=new THREE.Group();sack.position.set(0,.3,-.22);S.body.add(sack);
+  mesh(merge([part(new THREE.SphereGeometry(.2,16,12),'#8b5a2b',mtx(0,0,0,0,0,0,1,1.2,.8)),part(new THREE.CylinderGeometry(.04,.07,.08,10),'#8b5a2b',mtx(0,.25,0)),part(new THREE.TorusGeometry(.045,.012,6,12),'#e9b949',mtx(0,.22,0,PI/2,0,0)),
+    part(new THREE.BoxGeometry(.1,.1,.1),'#d62828',mtx(-.05,.27,.02,.3,.4,0)),part(new THREE.BoxGeometry(.09,.09,.09),'#2a9d55',mtx(.06,.28,-.02,0,.7,.2))]),VCM,sack);
+  S.sack=sack;const gift=new THREE.Group();gift.position.set(0,-.06,.05);S.armL.hand.add(gift);S.gift=gift;gift.visible=false;
+  S.giftBox=mesh(new THREE.BoxGeometry(.17,.14,.17),paperMat(0),gift,0,0,0);S.giftRib=mesh(merge([part(new THREE.BoxGeometry(.175,.145,.03),'#ffffff'),part(new THREE.BoxGeometry(.03,.145,.175),'#ffffff'),
+    part(new THREE.TorusGeometry(.035,.012,6,10),'#ffffff',mtx(-.03,.09,0,0,0,.5)),part(new THREE.TorusGeometry(.035,.012,6,10),'#ffffff',mtx(.03,.09,0,0,0,-.5))]),new THREE.MeshStandardMaterial({color:'#e03131',roughness:.5}),gift);
+  return S;}
+const SANTA_MSG=['Chúc con một năm mới thật nhiều niềm vui! 🎄','Ông thấy con làm việc chăm chỉ cả năm đó nha! 🎅','Quà nhỏ thôi, mong con luôn vui khỏe! ❤️','Năm mới deadline ít thôi nha con! Ho ho ho! 😆','Giáng Sinh an lành và ấm áp nhé! ⛄'];
+// máy chủ phòng chọn người nhận và thứ tự, gửi cho cả phòng → mọi máy diễn y hệt, quà giống hệt
+function santaCall(auto){if(!ON||SANTA_RUN)return false;const L=present().filter(c=>!c.away&&!c.outside);if(!L.length)return false;
+  const order=[],rest=L.slice();let x=EXIT.in.x,z=EXIT.in.z;while(rest.length){rest.sort((a,b)=>Math.hypot(a.pos.x-x,a.pos.z-z)-Math.hypot(b.pos.x-x,b.pos.z-z)||(a.id<b.id?-1:1));const c=rest.shift();order.push(c.id);x=c.pos.x;z=c.pos.z;}
+  return run('xsanta',null,{v:[(Math.random()*4294967295)>>>0,order.join(','),Date.now(),vnDay(),auto?1:0].join('|')});}
+function santaVisit(v){if(!ON||SANTA_RUN)return false;const [sd,ids,t,d]=String(v||'').split('|'),seed=(+sd)>>>0||1;if(+t>SV.t){SV.t=+t;SV.d=d;save();}
+  const list=String(ids||'').split(',').filter(Boolean);if(!list.length)return false;SANTA_RUN=true;
+  (async()=>{const S=santaGet(),r=srand((seed^0x51a7a)>>>0);
+    try{S.pos.set(EXIT.out.x,0,EXIT.out.z);S.yaw=-PI/2;S.root.visible=true;S.sack.visible=true;S.gift.visible=false;S.arms='idle';
+      beep(true);banner('🎅','Ông già Noel tới văn phòng!','Ho ho ho! Ông mang quà tới tận bàn cho từng người',null,'boba');setStatus('🎅 Ho ho ho! Ông già Noel vừa bước vào văn phòng với túi quà to đùng!');
+      await doorIn();await walkDirect(S,[{x:12.5,z:EXIT.in.z},EXIT.in]);doorOut();
+      S.arms='wave';await S.say('Ho ho ho! 🎅 Giáng Sinh an lành cả văn phòng! Ông có quà cho mọi người đây!',3);S.arms='idle';
+      for(let i=0;i<list.length;i++){const c=byId(list[i]),k=Math.floor(r()*GI.length),pp=Math.floor(r()*GP.length),rb=Math.floor(r()*GR.length),m=SANTA_MSG[Math.floor(r()*SANTA_MSG.length)];
+        if(!c||c.away||c.outside)continue;
+        const dx=S.pos.x-c.pos.x,dz=S.pos.z-c.pos.z,dl=Math.hypot(dx,dz)||1;await S.goStand({x:c.pos.x+dx/dl*.85,z:c.pos.z+dz/dl*.85});
+        S.faceTo(c);c.lookAt=S;S.giftBox.material=paperMat(pp);S.giftRib.material.color.set(GR[rb].c);S.gift.visible=true;S.arms='hold';
+        await S.say(`Ho ho! Quà của ${c.short||c.name} đây! 🎁`,2);
+        S.gift.visible=false;S.arms='idle';c.gesture('cheer',1.6);c.think('🎁',1.6);
+        const id='h'+seed.toString(36)+i,human=isHuman(c);
+        if(!G.has(id)){G.set(id,{id,f:'claus',to:c.id,k,p:pp,r:rb,o:human?0:1,m});applyCaps();save();}
+        if(!human)await c.say(`${GI[k].e} ${THANKS[hashStr(id)%THANKS.length]}`,1.8);
+        else if(c.id===ME.id){const g=G.get(id);if(g&&!g.o)setTimeout(()=>openGiftUI(id,true),400);await wait(1.2);}
+        else{setStatus(`🎅 Ông già Noel vừa trao quà tận tay cho ${c.name}!`);await wait(1.2);}
+        c.lookAt=null;refreshFab();}
+      S.arms='wave';await S.say('Chúc cả nhà một mùa Giáng Sinh ấm áp! Ho ho ho! 🎄',2.6);S.arms='idle';
+      setStatus('🎅 Ông già Noel đã phát quà xong cho cả văn phòng và chào tạm biệt. Ho ho ho!');
+      await S.goStand(EXIT.in);await doorIn();await walkDirect(S,[{x:12.5,z:EXIT.in.z},EXIT.out]);doorOut();
+    }catch(e){}finally{S.root.visible=false;S.gift.visible=false;SANTA_RUN=false;if(evBanT.textContent==='Ông già Noel tới văn phòng!')bannerOff();}})();
+  return true;}
+// Ông tự ghé mỗi ngày một lần trong mùa Noel (máy chủ phòng quyết định)
+function santaAuto(){if(!CAT_HOST||!ON||SANTA_RUN||PARTY||SV.d===vnDay()||Date.now()-LOADED<45000)return;
+  if(VISITORS.some(v=>v.root.visible)||evBusy())return;santaCall(true);}
+setInterval(()=>{try{santaAuto();}catch(e){}},5000);
+
 /* ---------- đồng bộ cho người vào sau: máy chủ gửi kèm trạng thái, máy khác ghép vào ---------- */
 {const o=roomState;roomState=()=>{const s=o();if(s&&ON&&(ORN.size||G.size))s.xn=encode();return s;};}
 const MISS=new Map(),RESENT=new Set();let lastXn='';
@@ -7636,10 +7695,12 @@ function openHub(){if(!ON){setStatus('🎄 Đã hết mùa Giáng Sinh — hẹn
     <button class="ncard" data-a="tree"><span class="ic">🎄</span><span><b>Trang trí cây thông</b><small>Chọn quả châu, chuông, kẹo gậy… rồi chạm lên cây để treo. Ai cũng thấy đồ bạn treo.</small></span></button>
     <button class="ncard" data-a="gift"${me?'':' disabled'}><span class="ic">🎁</span><span><b>Gói quà tặng đồng nghiệp</b><small>${me?'Chọn quà, giấy gói, ruy băng và lời chúc — quà nằm dưới cây chờ người nhận mở.':'Chọn nhân vật của bạn trước để gửi quà.'}</small></span></button>
     ${mine.length?`<button class="ncard" data-a="open"><span class="ic">💝</span><span><b>Mở quà của bạn (${mine.length})</b><small>Từ ${esc(mine.map(g=>nameOf(g.f)).join(', '))}</small></span></button>`:''}
+    ${(()=>{const cd=Math.max(0,Math.ceil((SV.t+10*60e3-Date.now())/60e3));return`<button class="ncard" data-a="santa"${SANTA_RUN||cd?' disabled':''}><span class="ic">🎅</span><span><b>Mời Ông già Noel ghé phát quà</b><small>${SANTA_RUN?'Ông đang phát quà trong văn phòng!':cd?`Ông vừa ghé xong, mời lại sau ${cd} phút nhé.`:'Ông vào cửa với túi quà, đi tới tận bàn trao quà cho từng người. Mỗi ngày Ông cũng tự ghé một lần.'}</small></span></button>`;})()}
     <button class="ncard" data-a="party"${PARTY||diningBusy?' disabled':''}><span class="ic">🍗</span><span><b>Tiệc Giáng Sinh</b><small>${PARTY?'Tiệc đang diễn ra!':'Cả team quây quần ăn gà tây, bánh khúc cây, cụng ly và nhận quà Secret Santa.'}</small></span></button></div>
     <div class="nnote">🎄 Đồ trang trí tự có từ 1/12 đến hết 6/1, mọi người trong phòng đều thấy giống nhau.</div>`;
   el.querySelectorAll('.ncard').forEach(b=>b.onclick=()=>{el.classList.remove('show');const a=b.dataset.a;
     if(a==='tree')openTree();else if(a==='gift')openGiftSheet();else if(a==='open'){const g=[...G.values()].find(g=>!g.o&&g.to===ME.id);if(g)openGiftUI(g.id);}
+    else if(a==='santa')santaCall(false);
     else if(a==='party')run('xparty',null,{v:String((Math.random()*4294967295)>>>0)});});
   closeSheets();el.classList.add('show');}
 
@@ -7693,11 +7754,11 @@ function openGiftSheet(pre){const me=ME.id&&byId(ME.id);if(!me){setStatus('🎁 
   upd();closeSheets();el.classList.add('show');}
 
 /* mở quà */
-function openGiftUI(id){const g=G.get(id);if(!g||g.o||g.to!==ME.id)return;css();let el=$('#nOpen');
+function openGiftUI(id,atDesk){const g=G.get(id);if(!g||g.o||g.to!==ME.id)return;css();let el=$('#nOpen');
   if(!el){el=document.createElement('div');el.id='nOpen';el.className='nopen';document.body.appendChild(el);el.onclick=e=>{if(e.target===el)el.classList.remove('show');};}
   el.innerHTML=`<div class="nocard"><h3>🎁 Quà từ ${esc(nameOf(g.f))}</h3><p>Chạm vào hộp quà để mở</p><div class="nbox nobig" id="nObox" style="background-image:url(${paperURL(g.p)});--rb:${GR[g.r].c}"><i></i></div>
     <div class="noin" id="nOin"><div class="e">${GI[g.k].e}</div><b>${GI[g.k].n}</b><q>${esc(g.m||'Giáng Sinh an lành!')}</q><small>— ${esc(nameOf(g.f))}</small><button class="nbtn" id="nOok">🥰 Cảm ơn!</button></div></div>`;
-  el.classList.add('show');const me=byId(ME.id);if(me)visitTree(me,6,'🎁 Mở quà dưới cây thông');
+  el.classList.add('show');const me=byId(ME.id);if(me&&!atDesk&&g.id[0]!=='h')visitTree(me,6,'🎁 Mở quà dưới cây thông');
   $('#nObox').onclick=()=>{const b=$('#nObox');if(b.classList.contains('go'))return;b.classList.add('go');beep(true);
     setTimeout(()=>{b.style.display='none';el.querySelector('p').style.display='none';$('#nOin').classList.add('show');run('nopen',null,{v:g.id});
       if(me){me.gesture('cheer',1.6);me.say(`${GI[g.k].e} ${THANKS[hashStr(g.id)%THANKS.length]}`,2.2);}
@@ -7714,13 +7775,13 @@ setInterval(refreshFab,2000);
 CONSENT.xparty='🎄 Tiệc Giáng Sinh';
 {const o=evRun;evRun=(n,c,a)=>n==='xparty'?party(a&&a.v):o(n,c,a);}      // sau khi mọi người đồng ý (grpgo)
 {const o=run;run=(n,c,...a)=>{const A=a[0]||{};
-  if(['norn','ngift','nopen','ncheer','xparty'].includes(n)&&!ON){if(!REMOTE_EXEC)setStatus('🎄 Đã hết mùa Giáng Sinh — hẹn mùa Noel năm sau nhé!');return false;}
-  if(n==='norn')return cmdOrn(A.v);if(n==='ngift')return cmdGift(A.v);if(n==='nopen')return cmdOpen(A.v);if(n==='ncheer')return cmdCheer(A.v);
+  if(['norn','ngift','nopen','ncheer','xparty','xsanta'].includes(n)&&!ON){if(!REMOTE_EXEC)setStatus('🎄 Đã hết mùa Giáng Sinh — hẹn mùa Noel năm sau nhé!');return false;}
+  if(n==='norn')return cmdOrn(A.v);if(n==='ngift')return cmdGift(A.v);if(n==='nopen')return cmdOpen(A.v);if(n==='ncheer')return cmdCheer(A.v);if(n==='xsanta')return santaVisit(A.v);
   if(n==='xparty'){if(!REMOTE_EXEC&&!IN_GRPGO&&!AUTO_EXEC&&!PARTY&&!diningBusy&&present().some(x=>isHuman(x)&&x.id!==ME.id&&!x.busy)){if(GRP_REQ){setStatus('⏳ Đang chờ mọi người trả lời lời mời trước đó.');return false;}return grpStart('xparty',null,A);}return party(A.v);}
   return o(n,c,...a);};}
-setTimeout(()=>{try{['norn','ngift','nopen','ncheer','xparty'].forEach(n=>SYNC_GROUP.add(n));}catch(e){}},0);
+setTimeout(()=>{try{['norn','ngift','nopen','ncheer','xparty','xsanta'].forEach(n=>SYNC_GROUP.add(n));}catch(e){}},0);
 EVCMD.xmas=()=>openHub();
-return{openHub,openTree,closeTree,openGiftSheet,openGiftUI,sendGift,party,ambSet,encode,_on:()=>ON,_shift:ms=>{TSHIFT=ms;seasonCheck();},_ORN:ORN,_G:G,_AMB:AMB,_GMESH:GMESH,_treeTap:treeTap,_VIS:VIS,_cv:()=>[camera.position.toArray(),controls.target.toArray()],
+return{openHub,openTree,closeTree,openGiftSheet,openGiftUI,sendGift,party,ambSet,encode,_on:()=>ON,santaCall,_SV:SV,_santa:()=>SANTA,_santaShow:(x,z,h)=>{const S=santaGet();S.root.visible=true;S.pos.set(x,0,z);S.yaw=0;S.gift.visible=!!h;S.arms=h?"hold":"wave";},_run:()=>SANTA_RUN,_shift:ms=>{TSHIFT=ms;seasonCheck();},_ORN:ORN,_G:G,_AMB:AMB,_GMESH:GMESH,_treeTap:treeTap,_VIS:VIS,_cv:()=>[camera.position.toArray(),controls.target.toArray()],
   _cam:(p,t)=>{camAnim=null;try{camfOff();}catch(e){}camera.position.set(...p);controls.target.set(...t);controls.update();}};
 })();
 window.__noel=NOEL;
