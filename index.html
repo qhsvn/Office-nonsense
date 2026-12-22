@@ -8033,10 +8033,10 @@ function openHub(){if(!ON){setStatus('🎄 Đã hết mùa Giáng Sinh — hẹn
 /* tiệc & trao quà: chuẩn bị món quà mang tới tiệc rồi mở tiệc (không còn tặng lẻ) */
 let PF=null;
 function openPartySheet(){const me=ME.id&&byId(ME.id),el=sheet('nParty','🍗🎁 Tiệc Giáng Sinh & trao quà'),P=me&&PREP[me.id]&&PREP[me.id].k!=='x'?PREP[me.id]:null;
-  PF=PF||{k:P?P.k:0,p:P?P.p:0,r:P?P.r:0,m:P?P.m:'',to:P?P.to||'':''};if(PF.to===undefined)PF.to='';
+  PF=PF||{k:P?P.k:0,p:P?P.p:0,r:P?P.r:0,m:P?P.m:'',to:P?P.to||'':''};if(PF.to===undefined||(me&&PF.to===me.id))PF.to='';
   el.querySelector('.nbd').innerHTML=`<div class="nnote" style="margin-top:0">Cả team ra bàn tiệc ăn gà tây, bánh khúc cây, nâng ly cụng ly. Sau đó mỗi người trao tận tay món quà mình mang tới cho một đồng nghiệp — ai cũng tặng 1 và nhận 1. Ảnh kỷ niệm được chụp lúc cụng ly và trao quà.</div>
-    ${me?`<div class="nlbl">BẠN TẶNG QUÀ CHO AI?</div><div class="nrow"><button class="nwho" data-to=""><span style="display:block;font-size:26px;line-height:40px">🎲</span>Ngẫu nhiên</button>${CHARS.filter(c=>c.id!==me.id).map(c=>`<button class="nwho" data-to="${c.id}">${avatarSVG(c)}${esc(c.short||c.name)}</button>`).join('')}</div>
-    <div class="nnote" style="margin-top:4px">NPC tự chọn người nhận (ưu tiên người chưa có quà). Người bạn chọn không dự tiệc thì quà được trao ngẫu nhiên.</div>
+    ${me?`<div class="nlbl">BẠN TẶNG QUÀ CHO AI?</div><div class="nrow">${CHARS.filter(c=>c.id!==me.id).map(c=>`<button class="nwho" data-to="${c.id}">${avatarSVG(c)}${esc(c.short||c.name)}</button>`).join('')}</div>
+    <div class="nnote" style="margin-top:4px">Chọn một đồng nghiệp để trao tận tay. NPC tự chọn người nhận (ưu tiên người chưa có quà). Nếu người bạn chọn không dự tiệc, quà sẽ trao cho người chưa có quà.</div>
     <div class="nlbl">MÓN QUÀ BẠN MANG TỚI TIỆC</div><div class="ngrid">${GI.map((g,i)=>`<button class="nit" data-k="${i}"><i>${g.e}</i>${g.n}</button>`).join('')}</div>
     <div class="nlbl">GIẤY GÓI</div><div class="nrow">${GP.map((q,i)=>`<button class="npap" data-p="${i}" title="${q.n}" style="background-image:url(${paperURL(i)})"></button>`).join('')}</div>
     <div class="nlbl">RUY BĂNG</div><div class="nrow">${GR.map((q,i)=>`<button class="nrib" data-r="${i}" title="${q.n}" style="background:${q.c}"></button>`).join('')}</div>
@@ -8044,13 +8044,14 @@ function openPartySheet(){const me=ME.id&&byId(ME.id),el=sheet('nParty','🍗�
     <div class="nprev"><div class="nbox" id="nPbox"><i></i></div><div class="t" id="nPtxt"></div></div>`:'<div class="nnote">Chọn nhân vật của bạn để tự chuẩn bị quà — nếu không, quà sẽ được chọn ngẫu nhiên.</div>'}
     <button class="nbtn" id="nPgo"${PARTY||diningBusy?' disabled':''}>${PARTY?'🎉 Tiệc đang diễn ra!':'🎉 Mở tiệc & trao quà'}</button>${me?'<button class="nbtn" id="nPkeep" style="background:rgba(255,255,255,.14);color:#fff">💾 Chỉ lưu món quà, mở tiệc sau</button>':''}`;
   const B=el.querySelector('.nbd'),upd=()=>{if(!me)return;B.querySelectorAll('.nwho').forEach(b=>b.classList.toggle('sel',b.dataset.to===PF.to));B.querySelectorAll('.nit').forEach(b=>b.classList.toggle('sel',+b.dataset.k===PF.k));B.querySelectorAll('.npap').forEach(b=>b.classList.toggle('sel',+b.dataset.p===PF.p));
-    B.querySelectorAll('.nrib').forEach(b=>b.classList.toggle('sel',+b.dataset.r===PF.r));const bx=$('#nPbox');bx.style.backgroundImage=`url(${paperURL(PF.p)})`;bx.style.setProperty('--rb',GR[PF.r].c);
-    $('#nPtxt').innerHTML=`Tặng: <b>${PF.to&&byId(PF.to)?esc(byId(PF.to).name):'🎲 ngẫu nhiên'}</b><br><b>${GI[PF.k].e} ${GI[PF.k].n}</b><br>giấy ${GP[PF.p].n.toLowerCase()} · ruy băng ${GR[PF.r].n.toLowerCase()}<br><i>${esc(PF.m||'(chưa có lời chúc)')}</i>`;};
+    B.querySelectorAll('.nrib').forEach(b=>b.classList.toggle('sel',+b.dataset.r===PF.r));const ok=!!(PF.to&&byId(PF.to)&&PF.to!==me.id);
+    $('#nPkeep').disabled=!ok;if(!PARTY&&!diningBusy)$('#nPgo').disabled=!ok;$('#nPgo').title=ok?'':'Chọn người nhận quà trước nhé';const bx=$('#nPbox');bx.style.backgroundImage=`url(${paperURL(PF.p)})`;bx.style.setProperty('--rb',GR[PF.r].c);
+    $('#nPtxt').innerHTML=`Tặng: <b>${PF.to&&byId(PF.to)?esc(byId(PF.to).name):'— chọn người nhận —'}</b><br><b>${GI[PF.k].e} ${GI[PF.k].n}</b><br>giấy ${GP[PF.p].n.toLowerCase()} · ruy băng ${GR[PF.r].n.toLowerCase()}<br><i>${esc(PF.m||'(chưa có lời chúc)')}</i>`;};
   const keep=()=>{if(me)run('nprep',null,{v:[me.id,PF.k,PF.p,PF.r,Date.now(),PF.to||'',clean(PF.m)].join('|')});};
   if(me){B.querySelectorAll('.nwho').forEach(b=>b.onclick=()=>{PF.to=b.dataset.to;upd();});B.querySelectorAll('.nit').forEach(b=>b.onclick=()=>{PF.k=+b.dataset.k;upd();});B.querySelectorAll('.npap').forEach(b=>b.onclick=()=>{PF.p=+b.dataset.p;upd();});B.querySelectorAll('.nrib').forEach(b=>b.onclick=()=>{PF.r=+b.dataset.r;upd();});
     const mi=$('#nPm');mi.value=PF.m;mi.oninput=()=>{PF.m=mi.value;upd();};B.querySelectorAll('.nchips button').forEach(b=>b.onclick=()=>{PF.m=mi.value=b.textContent;upd();});
     $('#nPkeep').onclick=()=>{keep();el.classList.remove('show');setStatus(`🎁 Đã gói sẵn ${GI[PF.k].e} ${GI[PF.k].n}${PF.to&&byId(PF.to)?' tặng '+byId(PF.to).name:''} — mang tới tiệc Giáng Sinh để trao tận tay.`);};upd();}
-  $('#nPgo').onclick=()=>{keep();el.classList.remove('show');run('xparty',null,{v:String((Math.random()*4294967295)>>>0)});};
+  $('#nPgo').onclick=()=>{if(me&&!(PF.to&&byId(PF.to))){setStatus('🎁 Chọn người bạn muốn tặng quà trước nhé!');return;}keep();el.classList.remove('show');run('xparty',null,{v:String((Math.random()*4294967295)>>>0)});};
   closeSheets();el.classList.add('show');}
 
 /* chế độ treo đồ lên cây */
