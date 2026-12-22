@@ -7620,6 +7620,13 @@ function santaSpot(S,c){let best=null,bs=1e9;const others=CHARS.filter(o=>o!==c&
     let bad=false;try{const [i,j]=toCell(x,z);bad=blockedAt(i,j);}catch(e){bad=true;}if(bad||others.some(o=>Math.hypot(o.pos.x-x,o.pos.z-z)<.55))continue;
     const sc=rr*3+Math.hypot(S.pos.x-x,S.pos.z-z)*.6;if(sc<bs){bs=sc;best={x,z};}}
   return best||{x:c.pos.x,z:c.pos.z+1.2};}
+// giữ người nhận đứng yên chờ Ông (NPC rảnh + chính mình); người đang bận việc khác thì Ông đợi họ dừng lại rồi mới tới
+const HELD=new Map();
+function hold(c){if(!movable(c)||HELD.has(c.id)||c.busy)return;HELD.set(c.id,c.mode);begin(c,'🎅 Đứng chờ Ông già Noel phát quà');
+  if(c.walking){c.path=[];c.walking=false;const r=c.onArrive;c.onArrive=null;r&&r();}}
+function release(c){if(!HELD.has(c.id))return;const m=HELD.get(c.id);HELD.delete(c.id);end(c,m==='working'&&c.atHome()?'working':(c.pose==='sit'?(m||'working'):'standing'));}
+async function reachPerson(S,c){for(let k=0;k<5;k++){let w=0;while(c.walking&&w<14){await wait(.25);w+=.25;}   // đợi người nhận dừng chân
+    await S.goStand(santaSpot(S,c));if(Math.hypot(S.pos.x-c.pos.x,S.pos.z-c.pos.z)<1.6&&!c.walking)return true;}return false;}
 const SANTA_MSG=['Chúc con một năm mới thật nhiều niềm vui! 🎄','Ông thấy con làm việc chăm chỉ cả năm đó nha! 🎅','Quà nhỏ thôi, mong con luôn vui khỏe! ❤️','Năm mới deadline ít thôi nha con! Ho ho ho! 😆','Giáng Sinh an lành và ấm áp nhé! ⛄'];
 // máy chủ phòng chọn người nhận và thứ tự, gửi cho cả phòng → mọi máy diễn y hệt, quà giống hệt
 function santaCall(auto){if(!ON||SANTA_RUN)return false;const L=present().filter(c=>!c.away&&!c.outside);if(!L.length)return false;
@@ -7630,24 +7637,25 @@ function santaVisit(v){if(!ON||SANTA_RUN)return false;const [sd,ids,t,d]=String(
   (async()=>{const S=santaGet(),r=srand((seed^0x51a7a)>>>0);
     try{S.pos.set(EXIT.out.x,0,EXIT.out.z);S.yaw=-PI/2;S.root.visible=true;S.sack.visible=true;S.gift.visible=false;S.arms='idle';
       beep(true);banner('🎅','Ông già Noel tới văn phòng!','Ho ho ho! Ông mang quà tới tận bàn cho từng người',null,'boba');setStatus('🎅 Ho ho ho! Ông già Noel vừa bước vào văn phòng với túi quà to đùng!');
+      list.forEach(id=>{const c=byId(id);if(c&&!isHuman(c))hold(c);});
       await doorIn();await walkDirect(S,[{x:12.5,z:EXIT.in.z},EXIT.in]);doorOut();
       S.arms='wave';await S.say('Ho ho ho! 🎅 Giáng Sinh an lành cả văn phòng! Ông có quà cho mọi người đây!',3);S.arms='idle';
       for(let i=0;i<list.length;i++){const c=byId(list[i]),k=Math.floor(r()*GI.length),pp=Math.floor(r()*GP.length),rb=Math.floor(r()*GR.length),m=SANTA_MSG[Math.floor(r()*SANTA_MSG.length)];
         if(!c||c.away||c.outside)continue;
-        await S.goStand(santaSpot(S,c));
-        S.faceTo(c);c.lookAt=S;S.giftBox.material=paperMat(pp);S.giftRib.material.color.set(GR[rb].c);S.gift.visible=true;S.arms='hold';
+        if(c.id===ME.id)hold(c);await reachPerson(S,c);
+        S.faceTo(c);if(movable(c)&&c.pose!=='sit')c.faceTo(S);c.lookAt=S;S.giftBox.material=paperMat(pp);S.giftRib.material.color.set(GR[rb].c);S.gift.visible=true;S.arms='hold';
         await S.say(`Ho ho! Quà của ${c.short||c.name} đây! 🎁`,2);
-        S.gift.visible=false;S.arms='idle';c.gesture('cheer',1.6);c.think('🎁',1.6);
+        S.gift.visible=false;S.arms='idle';propShow(c,true,pp,rb);c.gesture('cheer',1.6);c.think('🎁',1.6);
         const id='h'+seed.toString(36)+i,human=isHuman(c);
         if(!G.has(id)){G.set(id,{id,f:'claus',to:c.id,k,p:pp,r:rb,o:human?0:1,m});applyCaps();save();}
         if(!human)await c.say(`${GI[k].e} ${THANKS[hashStr(id)%THANKS.length]}`,1.8);
         else if(c.id===ME.id){const g=G.get(id);if(g&&!g.o)setTimeout(()=>openGiftUI(id,true),400);await wait(1.2);}
         else{setStatus(`🎅 Ông già Noel vừa trao quà tận tay cho ${c.name}!`);await wait(1.2);}
-        c.lookAt=null;refreshFab();}
+        propShow(c,false);c.lookAt=null;release(c);refreshFab();}
       S.arms='wave';await S.say('Chúc cả nhà một mùa Giáng Sinh ấm áp! Ho ho ho! 🎄',2.6);S.arms='idle';
       setStatus('🎅 Ông già Noel đã phát quà xong cho cả văn phòng và chào tạm biệt. Ho ho ho!');
       await S.goStand(EXIT.in);await doorIn();await walkDirect(S,[{x:12.5,z:EXIT.in.z},EXIT.out]);doorOut();
-    }catch(e){}finally{S.root.visible=false;S.gift.visible=false;SANTA_RUN=false;if(evBanT.textContent==='Ông già Noel tới văn phòng!')bannerOff();}})();
+    }catch(e){}finally{list.forEach(id=>{const c=byId(id);if(c){propShow(c,false);release(c);}});S.root.visible=false;S.gift.visible=false;SANTA_RUN=false;if(evBanT.textContent==='Ông già Noel tới văn phòng!')bannerOff();}})();
   return true;}
 // Ông tự ghé mỗi ngày một lần trong mùa Noel (máy chủ phòng quyết định)
 function santaAuto(){if(!CAT_HOST||!ON||SANTA_RUN||PARTY||SV.d===vnDay()||Date.now()-LOADED<45000)return;
